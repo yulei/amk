@@ -273,6 +273,11 @@ void matrix_init_kb(void)
 }
 
 static bool filled = false;
+#ifdef KEY_PREVIEW_ENABLE
+#    define PREVIEW_FILL st7735_fill_rect_async
+#    include "key_preview.h"
+#endif
+
 void render_task(render_t* render)
 {
 #ifdef NOFRENDO_ENABLE
@@ -283,6 +288,13 @@ void render_task(render_t* render)
     }
 #endif
 
+#ifdef KEY_PREVIEW_ENABLE
+    const bool resuming = visible_glyph != 0;
+    if (preview_render(render)) {
+        filled = false;
+        return;
+    }
+#endif
     if (!render->anim)
         return;
 
@@ -328,7 +340,12 @@ void render_task(render_t* render)
         }
     };
 
-    if ( need_refresh(render->ticks, render->delay)) {
+    // anim_step may have replaced delay with a longer interval.
+    if (
+#ifdef KEY_PREVIEW_ENABLE
+        resuming ||
+#endif
+        need_refresh(render->ticks, render->delay)) {
         st7735_fill_rect_async(&st7735_driver, render->x, render->y, render->width, render->height, render->buf, render->buf_size);
         //st7735_fill_rect(&st7735_driver, render->x, render->y, render->width, render->height, render->buf, render->buf_size);
         filling = true;
@@ -425,6 +442,9 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record)
         return true;
     }
 
+#ifdef KEY_PREVIEW_ENABLE
+    show_key(keycode);
+#endif
     switch(keycode) {
 #ifdef TYPING_SPEED
         case KC_F14:

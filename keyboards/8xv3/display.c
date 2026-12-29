@@ -240,8 +240,18 @@ void matrix_init_kb(void)
     }
 }
 
+#ifdef KEY_PREVIEW_ENABLE
+#    define PREVIEW_FILL st7735_fill_rect
+#    include "key_preview.h"
+#endif
+
 void render_task(render_t* render)
 {
+#ifdef KEY_PREVIEW_ENABLE
+    if (preview_render(render)) {
+        return;
+    }
+#endif
     if (!render->anim)
         return;
 
@@ -333,6 +343,9 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record)
         return true;
     }
 
+#ifdef KEY_PREVIEW_ENABLE
+    show_key(keycode);
+#endif
     switch(keycode) {
 #ifdef TYPING_SPEED
         case KC_F14:
