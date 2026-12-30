@@ -50,6 +50,7 @@ static uint8_t printable_key(uint8_t key, uint8_t mods)
     const uint8_t shifts = MOD_BIT(KC_LSFT) | MOD_BIT(KC_RSFT);
     if (mods & ~shifts) return 0;
 
+    if (key == KC_SPACE) return PREVIEW_SPACE;
     if (key >= KC_A && key <= KC_Z) return 'A' + key - KC_A;
     if (key >= KC_1 && key <= KC_0) {
         return (mods ? "!@#$%^&*()" : "1234567890")[key - KC_1];

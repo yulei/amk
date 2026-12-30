@@ -155,6 +155,7 @@ def icons(size):
         "INS": flip(ctrl), "DEL": delete, "PSCR": printer, "SCRL": scroll,
         "PAUS": pause, "NUM": flip(shift), "KP_ENTER": kp_enter,
         "DIVIDE": divide, "MULTIPLY": cross(blank(), 24, 13), "MINUS": minus, "PLUS": plus,
+        "SPACE": path(blank(), (4, 17), (4, 30), (44, 30), (44, 17)),
     }
 
 

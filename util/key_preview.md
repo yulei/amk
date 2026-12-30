@@ -19,7 +19,7 @@ generated bitmap is included here.
 The screen shows the latest supported key for 500 ms, then resumes playback.
 This can reveal sensitive input to anyone who can see the screen. Turn the
 screen off before typing secrets. No history is kept. The display uses US HID
-legends, not host layout or IME output. Letters are uppercase. Shift selects
+legends, not host layout or IME output. Letters are uppercase. Space shows an open-top bar. Shift selects
 alternate punctuation. Ctrl, GUI and Alt suppress printable shortcut keys.
 F1 through F12 use one fixed cap height per panel and variable widths.
 
