@@ -75,18 +75,21 @@ def icons(size):
     esc = ring()
     esc.paste(0, (0, 0, mid, mid))
     arrow_shape(esc, (0, 0), (1, 1), 35, head=17)
-    # Hollow modifier arrows. Inset the diagonal edges along their normal
-    # so the tip and shaft have the same optical weight on each pixel grid.
+    # Match the cursor head's 2:3 half-width to height ratio. Offset the
+    # parallel diagonals along their normal, then mirror each scanline.
     shift = blank()
-    border, shaft = (4, 10) if size == 60 else (9, 22)
-    inset = round(border * math.sqrt(2))
-    for y in range(mid):
-        shift.paste(1, (mid-y-1, y, mid+y+1, y+1))
-        if inset <= y < mid-border:
-            reach = y+1-inset
-            shift.paste(0, (mid-reach, y, mid+reach, y+1))
-    shift.paste(1, (mid-shaft, mid, mid+shaft, side))
-    shift.paste(0, (mid-shaft+border, mid-border, mid+shaft-border, side-border))
+    radius, border, shaft = (20, 4, 9) if size == 60 else (44, 9, 20)
+    shoulder = 3 * radius // 2
+    inset = round(border * math.hypot(3, 2) / 3)
+    for y in range(shoulder):
+        edge = (y+1) * 2 / 3
+        outer = round(edge)
+        shift.paste(1, (mid-outer, y, mid+outer, y+1))
+        inner = outer - inset
+        if inner > 0 and y < shoulder-border:
+            shift.paste(0, (mid-inner, y, mid+inner, y+1))
+    shift.paste(1, (mid-shaft, shoulder, mid+shaft, side))
+    shift.paste(0, (mid-shaft+border, shoulder-border, mid+shaft-border, side-border))
 
     ctrl = poly(blank(), [(1, 33), (24, 10), (47, 33),
                           (43, 37), (24, 18), (5, 37)])
