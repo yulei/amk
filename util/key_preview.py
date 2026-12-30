@@ -8,7 +8,8 @@ from PIL import Image, ImageDraw, ImageFont
 def icons(size):
     # Work in pixel-edge coordinates. Snap vertices before filling spans at
     # pixel centres. Neither panel uses a resampled bitmap from the other.
-    side, stroke = (44, 6) if size == 60 else (96, 12)
+    # Open strokes, multi-stroke details and enclosed outlines, in pixels.
+    side, primary, stroke, border = (44, 8, 6, 4) if size == 60 else (96, 16, 12, 9)
     mid = side // 2
     half = stroke // 2
 
@@ -46,7 +47,7 @@ def icons(size):
         for y in range(side):
             for x in range(side):
                 radius = math.hypot(x+.5-mid, y+.5-mid)
-                im.putpixel((x, y), mid-stroke <= radius < mid)
+                im.putpixel((x, y), mid-border <= radius < mid)
         return im
 
     def cross(center, radius, weight):
@@ -74,11 +75,11 @@ def icons(size):
 
     esc = ring()
     esc.paste(0, (0, 0, mid, mid))
-    arrow_shape(esc, (0, 0), (1, 1), 35, head=17)
+    arrow_shape(esc, (0, 0), (1, 1), 35, head=17, width=6)
     # Match the cursor head's 2:3 half-width to height ratio. Offset the
     # parallel diagonals along their normal, then mirror each scanline.
     shift = blank()
-    radius, border, shaft = (20, 4, 9) if size == 60 else (44, 9, 20)
+    radius, shaft = (20, 9) if size == 60 else (44, 20)
     shoulder = 3 * radius // 2
     inset = round(border * math.hypot(3, 2) / 3)
     for y in range(shoulder):
@@ -91,22 +92,58 @@ def icons(size):
     shift.paste(1, (mid-shaft, shoulder, mid+shaft, side))
     shift.paste(0, (mid-shaft+border, shoulder-border, mid+shaft-border, side-border))
 
-    ctrl = poly(blank(), [(1, 33), (24, 10), (47, 33),
-                          (43, 37), (24, 18), (5, 37)])
-    gui = poly(blank(), [(24, 0), (41, 24), (24, 48), (7, 24)])
-    poly(gui, [(24, 10), (34, 24), (24, 38), (14, 24)], 0)
-    alt = poly(blank(), [(0, 34), (11, 34), (30, 9), (48, 9),
-                         (48, 15), (33, 15), (14, 40), (0, 40)])
-    bar(alt, 32, 48, 37)
+    # Simple open strokes match cursor shafts. Dense marks and nested
+    # outlines use lighter strokes to keep their counters open.
+    diagonal = round(primary * math.sqrt(2))
+
+    # Mirror the chevron about the gap between the centre pixels. At 45
+    # degrees a vertical scan spans sqrt(2) times the perpendicular width.
+    ctrl = blank()
+    for x in range(mid):
+        top = mid - 1 - x
+        bottom = min(top + diagonal, mid + x + 1)
+        for col in (x, side-1-x):
+            ctrl.paste(1, (col, top, col+1, bottom))
+
+    gui = blank()
+    radius = snap(17)
+    inset = round(stroke * math.hypot(radius, mid) / mid)
+    for y in range(mid):
+        reach = round((y+1) * radius / mid)
+        for row in (y, side-1-y):
+            gui.paste(1, (mid-reach, row, mid+reach, row+1))
+            if reach > inset:
+                gui.paste(0, (mid-reach+inset, row, mid+reach-inset, row+1))
+
+    # Offset the ramp edges perpendicular to the slope, then join the flats.
+    alt = blank()
+    rise, run = snap(24), snap(18)
+    low, high = mid+rise//2, mid-rise//2
+    start = mid-run//2
+    r = primary//2
+    ramp_half = round(r * math.hypot(rise, run) / rise)
+    for y in range(high-r, low+r):
+        offset = round((low-y-.5)*run/rise)
+        left = 0 if y >= low-r else start + offset - ramp_half
+        right = side if y < high+r else start + offset + ramp_half
+        alt.paste(1, (left, y, right, y+1))
+    alt.paste(1, (snap(33), low-r, side, low+r))
     menu = blank()
     for y in (10, 24, 38):
-        bar(menu, 1, 47, y)
+        bar(menu, 4, 44, y)
 
     arrow = arrow_shape(blank(), (0, 24), (1, 0), 48)
-    enter = arrow_shape(blank(), (0, 33), (1, 0), 48)
-    enter.paste(1, (snap(40), snap(10), side, snap(37)))
-    kp_enter = arrow_shape(blank(), (0, 35), (1, 0), 36)
-    kp_enter.paste(1, (snap(28), 0, snap(36), snap(39)))
+    # Draw both legs with the same integer width, even when the bend
+    # falls between grid points on the small panel.
+    def return_key(y, end, top):
+        im = arrow_shape(blank(), (0, y), (1, 0), end)
+        bottom = snap(y)+primary//2
+        im.paste(1, (snap(20), bottom-primary, snap(end), bottom))
+        im.paste(1, (snap(end)-primary, snap(top), snap(end), bottom))
+        return im
+
+    enter = return_key(33, 48, 10)
+    kp_enter = return_key(35, 36, 0)
     tab = arrow_shape(blank(), (10, 12), (1, 0), 38, head=16, width=6)
     stem(tab, 3, 1, 23)
     tab.paste(tab.rotate(180).crop((0, mid, side, side)), (0, mid))
@@ -122,16 +159,17 @@ def icons(size):
     mark = cross(19, 6, 3)
     delete.paste(1, mask=mark)
 
-    printer = poly(blank(), [(0, 18), (13, 18), (13, 10), (20, 3),
-                             (35, 3), (35, 18), (48, 18), (48, 45), (0, 45)])
-    poly(printer, [(6, 24), (13, 24), (13, 32), (35, 32), (35, 24),
-                   (42, 24), (42, 39), (6, 39)], 0)
-    poly(printer, [(19, 13), (23, 9), (29, 9), (29, 27), (19, 27)], 0)
+    printer = blank()
+    y, foot = snap(18), snap(45)
+    printer.paste(1, (0, y, side, foot))
+    printer.paste(0, (border, y+border, side-border, foot-border))
+    poly(printer, [(13, 32), (13, 10), (20, 3), (35, 3), (35, 32)])
+    poly(printer, [(18, 27), (18, 12), (22, 8), (30, 8), (30, 27)], 0)
     scroll = blank()
     scroll.paste(1, (0, 0, side, side))
-    scroll.paste(0, (stroke, stroke, side-stroke, side-stroke))
+    scroll.paste(0, (border, border, side-border, side-border))
     arrow_shape(scroll, (24, 30), (0, -1), 20, head=14, width=6)
-    scroll.paste(1, (snap(9), snap(34), snap(39), snap(38)))
+    scroll.paste(1, (snap(10), snap(35), snap(38), snap(35)+border))
     pause = ring()
     poly(pause, [(3, 21), (17, 21), (24, 30), (31, 21), (45, 21),
                  (45, 26), (34, 26), (24, 39), (14, 26), (3, 26)])
