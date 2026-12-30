@@ -71,16 +71,25 @@ def icons(size):
             path(im, (x-radius, 24-sign*radius), (x+radius, 24+sign*radius))
         return im
 
-    def head(im, tip, tail, length=20):
+    # Keep a common base angle while allowing shorter heads inside frames.
+    # A 5:4 rise/run repeats the same step every five pixel rows.
+    wing = 4 / 5
+
+    def head(im, tip, tail, length=16):
         x, y = point(*tip)
         u, v = point(*tail)
         # Include both corners when the base falls on pixel centres.
         scale = (length * mid / 24 + 1e-6) / math.hypot(u-x, v-y)
         dx, dy = (u-x)*scale, (v-y)*scale
-        polygon(im, [(x, y), (x+dx-.65*dy, y+dy+.65*dx),
-                     (x+dx+.65*dy, y+dy-.65*dx)])
+        polygon(im, [(x, y), (x+dx-wing*dy, y+dy+wing*dx),
+                     (x+dx+wing*dy, y+dy-wing*dx)])
 
-    def arrow(im, tip, tail, length=20):
+        # Join a diagonal tip to the body along both pixel axes.
+        if dx and dy:
+            im.putpixel((x + (1 if dx > 0 else -1), y), 1)
+            im.putpixel((x, y + (1 if dy > 0 else -1)), 1)
+
+    def arrow(im, tip, tail, length=16):
         # Start the shaft inside the triangle so the tip stays sharp.
         t = length * .6 / math.dist(tip, tail)
         start = tuple(a+(b-a)*t for a, b in zip(tip, tail))
@@ -90,9 +99,10 @@ def icons(size):
 
     esc = ring()
     esc.paste(0, (0, 0, mid, mid))
-    arrow(esc, (0, 0), (26, 26), 17)
-    shift = path(blank(), (24, 5), (41, 30), (34, 30), (34, 45),
-                 (14, 45), (14, 30), (7, 30), closed=True)
+    arrow(esc, (0, 0), (26, 26), 12)
+    shoulder = 5 + 16 / wing
+    shift = path(blank(), (24, 5), (40, shoulder), (33, shoulder), (33, 45),
+                 (15, 45), (15, shoulder), (8, shoulder), closed=True)
     ctrl = path(blank(), (3, 36), (24, 15), (45, 36))
     gui = path(blank(), (24, 5), (38, 24), (24, 43), (10, 24), closed=True)
     alt = path(blank(), (0, 36), (15, 36), (33, 12), (48, 12))
@@ -106,12 +116,12 @@ def icons(size):
     head(enter, (0, 33), (45, 33))
     kp_enter = path(blank(), (12, 35), (33, 35), (33, 0))
     head(kp_enter, (0, 35), (33, 35))
-    tab = arrow(blank(), (10, 12), (48, 12), 16)
+    tab = arrow(blank(), (10, 12), (48, 12), 13)
     path(tab, (3, 1), (3, 23))
     lower = tab.rotate(180)
     tab.paste(lower, mask=lower)
     home = arrow(blank(), (4, 4), (44, 44))
-    page = arrow(blank(), (24, 0), (24, 48), 18)
+    page = arrow(blank(), (24, 0), (24, 48), 15)
     left, _, right, _ = page.getbbox()
     for y in (26, 38):
         top = point(0, y)[1] - stroke//2
@@ -124,7 +134,7 @@ def icons(size):
                    (45, 20), (34, 20))
     path(printer, (14, 30), (14, 12), (21, 5), (34, 5), (34, 30), closed=True)
     scroll = path(blank(), (3, 3), (45, 3), (45, 45), (3, 45), closed=True)
-    arrow(scroll, (24, 30), (24, 10), 14)
+    arrow(scroll, (24, 30), (24, 9), 10)
     path(scroll, (10, 36), (38, 36))
     pause = ring()
     path(pause, (3, 23), (16, 23), (24, 34), (32, 23), (45, 23))
