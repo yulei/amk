@@ -188,6 +188,18 @@ def function_keys(path, size):
         yield line
 
 
+# Corrections in native 60 px pixels, relative to the cropped ink box.
+# Odd widths round left when centred. Keep opposing tips mirrored about 29.5.
+OPTICAL_60 = {
+    "ESC": (2, 2), "SHIFT": (0, -1), "CAPS": (0, 1), "NUM": (0, 1),
+    "BSPC": (2, 0), "LEFT": (2, 0), "RIGHT": (-1, 0),
+    "UP": (0, 2), "DOWN": (0, -1), "HOME": (2, 2), "END": (-2, -2),
+    "ENTER": (-1, -1), "KP_ENTER": (-2, -2), "ALT": (-1, -1),
+    "CTRL": (0, -1), "INS": (0, 1), "DEL": (2, 0), "PSCR": (0, -1),
+    "PGUP": (0, -1), "PGDN": (0, 1), "SPACE": (0, 9),
+}
+
+
 def generate(path, size, output):
     font = ImageFont.truetype(path, 58 if size == 60 else 124)
     if font.getname()[0].lower() != "furore":
@@ -209,12 +221,23 @@ def generate(path, size, output):
     for code in range(33, 127):
         if not chr(code).islower():
             mask = glyph(font, chr(code))
-            add(code, mask.crop(mask.getbbox()), mask.getbbox()[1] + shift)
+            y = mask.getbbox()[1] + shift
+            if size == 60:
+                # Lift the underscore off the bezel and put the tilde above midline.
+                y += {"_": -6, "~": -6, "`": 3}.get(chr(code), 0)
+            add(code, mask.crop(mask.getbbox()), y)
     for index, im in enumerate(function_keys(path, size)):
         add(f"PREVIEW_F1 + {index}", im)
     art = icons(size)
     for name, im in art.items():
-        add("PREVIEW_" + name, im.crop(im.getbbox()))
+        im = im.crop(im.getbbox())
+        dx, dy = OPTICAL_60.get(name, (0, 0)) if size == 60 else (0, 0)
+        if dx:
+            # Asymmetric padding moves ink without changing the embedded renderer.
+            padded = Image.new("1", (im.width + 2 * abs(dx), im.height))
+            padded.paste(im, (2 * max(dx, 0), 0))
+            im = padded
+        add("PREVIEW_" + name, im, (size - im.height) // 2 + dy)
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("w", encoding="ascii") as out:
         print("enum { PREVIEW_F1 = 127, PREVIEW_ESC = 139,", file=out)
