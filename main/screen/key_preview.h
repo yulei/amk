@@ -85,8 +85,55 @@ static uint8_t pending_glyph;
 static uint8_t visible_glyph;
 static uint32_t glyph_ticks;
 
-// QMK passes the resolved 16-bit keycode. Never truncate a layer or magic key.
-static void show_key(uint16_t keycode)
+#ifdef GRAVE_ESC_ENABLE
+#    include "qmk_settings.h"
+#endif
+
+// A single icon cannot represent a chord. Both sides share the same legend.
+static uint8_t preview_modifier(uint8_t encoded)
+{
+    switch (encoded & 0x0f) {
+        case 1: return KC_LCTL;
+        case 2: return KC_LSFT;
+        case 4: return KC_LALT;
+        case 8: return KC_LGUI;
+        default: return KC_NO;
+    }
+}
+
+// Use the tapping engine's decision without changing the actual key event.
+static uint16_t preview_resolve(uint16_t keycode, const keyrecord_t *record)
+{
+#ifndef NO_ACTION_TAPPING
+    if (IS_QK_LAYER_TAP(keycode)) {
+        return record->tap.count ? QK_LAYER_TAP_GET_TAP_KEYCODE(keycode) : KC_NO;
+    }
+    if (IS_QK_MOD_TAP(keycode)) {
+        return record->tap.count ? QK_MOD_TAP_GET_TAP_KEYCODE(keycode)
+                                 : preview_modifier(QK_MOD_TAP_GET_MODS(keycode));
+    }
+#endif
+#ifndef NO_ACTION_ONESHOT
+    if (IS_QK_ONE_SHOT_MOD(keycode)) {
+        return preview_modifier(QK_ONE_SHOT_MOD_GET_MODS(keycode));
+    }
+#endif
+#ifdef GRAVE_ESC_ENABLE
+    if (keycode == QK_GRAVE_ESCAPE) {
+        // Match Vial's process_grave_esc, which considers only real modifiers.
+        uint8_t real = get_mods();
+        if (!(real & MOD_MASK_SG) ||
+            (QS_grave_esc_alt_override && (real & MOD_MASK_ALT)) ||
+            (QS_grave_esc_ctrl_override && (real & MOD_MASK_CTRL)) ||
+            (QS_grave_esc_gui_override && (real & MOD_MASK_GUI)) ||
+            (QS_grave_esc_shift_override && (real & MOD_MASK_SHIFT))) return KC_ESC;
+        return KC_GRAVE;
+    }
+#endif
+    return keycode;
+}
+
+static void show_key(uint16_t keycode, const keyrecord_t *record)
 {
     if (keycode == KC_F15 || keycode == KC_F16 || keycode == KC_F21) {
         pending_glyph = 0;
@@ -96,6 +143,7 @@ static void show_key(uint16_t keycode)
     if (renders[0].mode == MODE_NOFRENDO) return;
 #endif
     if (!screen_enable || screen_adjust || (usb_setting & USB_MSC_BIT)) return;
+    keycode = preview_resolve(keycode, record);
     uint8_t mods = get_mods() | get_weak_mods();
 #ifndef NO_ACTION_ONESHOT
     mods |= get_oneshot_mods();

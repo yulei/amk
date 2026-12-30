@@ -23,6 +23,11 @@ legends, not host layout or IME output. Letters are uppercase. Space shows an op
 alternate punctuation. Ctrl, GUI and Alt suppress printable shortcut keys.
 F1 through F12 use one fixed cap height per panel and variable widths.
 
+Layer-Tap and Mod-Tap use QMK's tap decision. A layer hold is silent.
+A held Mod-Tap or a One Shot Mod shows the modifier icon for single
+modifiers only. Grave Escape follows QMK's override settings and the
+same shortcut filter as ordinary printable keys.
+
 Both sides of each modifier share a symbol. Menu and Application share three
 bars. Keypad Enter uses a tall return arrow. With Num Lock off, keypad 0 through 9
 show Insert, End, Down, Page Down, Left, 5, Right, Home, Up and Page Up,

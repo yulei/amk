@@ -344,7 +344,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record)
     }
 
 #ifdef KEY_PREVIEW_ENABLE
-    show_key(keycode);
+    show_key(keycode, record);
 #endif
     switch(keycode) {
 #ifdef TYPING_SPEED
