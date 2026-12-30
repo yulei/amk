@@ -21,14 +21,16 @@ This can reveal sensitive input to anyone who can see the screen. Turn the
 screen off before typing secrets. No history is kept. The display uses US HID
 legends, not host layout or IME output. Letters are uppercase. Shift selects
 alternate punctuation. Ctrl, GUI and Alt suppress printable shortcut keys.
-F1 through F12 use individually fitted composite legends.
+F1 through F12 use one fixed cap height per panel and variable widths.
 
 Both sides of each modifier share a symbol. Menu and Application share three
-bars. Keypad Enter uses the return arrow. With Num Lock off, keypad 0 through 9
+bars. Keypad Enter uses a tall return arrow. With Num Lock off, keypad 0 through 9
 show Insert, End, Down, Page Down, Left, 5, Right, Home, Up and Page Up,
-respectively. Keypad decimal shows Delete. Num Lock itself shows a padlock.
+respectively. Keypad decimal shows Delete. Num Lock shares the hollow down arrow with Caps Lock.
 
-The icons are original approximations. Print Screen, Scroll Lock and Pause use
-a monitor, a down arrow between bars and two vertical bars. Insert and Delete
-use plus and cross. Home and End point upper-left and lower-left. Page keys
-point toward a horizontal bar. Edit icons() to adjust the artwork.
+The icons are rasterized directly on each panel's pixel grid. Print Screen,
+Scroll Lock and Pause use a printer, boxed down arrow and circled waveform.
+Insert uses a downward chevron and Delete a right-facing tag with a cross.
+Home and End point upper-left and lower-right. Page keys use two crossbars.
+Keypad arithmetic uses division and multiplication signs instead of slash
+and asterisk. Edit icons(size) to adjust the artwork.

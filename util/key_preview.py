@@ -5,54 +5,139 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 
-def icons():
-    # Coordinates in a 100-unit square. Mirror related legends rather than
-    # approximating their proportions separately at the two panel sizes.
-    def draw(*paths):
-        im = Image.new("L", (400, 400))
-        pen = ImageDraw.Draw(im)
-        for path in paths:
-            pen.line([(4*x, 4*y) for x, y in path], 255, 32, joint="curve")
+def icons(size):
+    # Work in pixel-edge coordinates. Snap vertices before filling spans at
+    # pixel centres. Neither panel uses a resampled bitmap from the other.
+    side, stroke = (48, 6) if size == 60 else (104, 12)
+    mid = side // 2
+    half = stroke // 2
+
+    def blank():
+        return Image.new("1", (side, side))
+
+    def snap(v):
+        return round(v * side / 48)
+
+    def poly(im, points, ink=1):
+        points = [(snap(x), snap(y)) for x, y in points]
+        edges = list(zip(points, points[1:] + points[:1]))
+        for row in range(side):
+            y = row + .5
+            cuts = sorted(x1 + (y-y1)*(x2-x1)/(y2-y1)
+                          for (x1, y1), (x2, y2) in edges
+                          if min(y1, y2) <= y < max(y1, y2))
+            for a, b in zip(cuts[::2], cuts[1::2]):
+                # Use a consistent tie break on 45-degree edges. Rounding
+                # halves to even would alternate between one and two steps.
+                im.paste(ink, (int(a+.5), row, int(b+.5), row+1))
         return im
+
+    def bar(im, x1, x2, y):
+        im.paste(1, (snap(x1), snap(y)-half, snap(x2), snap(y)+half))
+
+    def stem(im, x, y1, y2):
+        im.paste(1, (snap(x)-half, snap(y1), snap(x)+half, snap(y2)))
 
     def flip(im):
         return im.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
 
-    left = [(40, 24), (14, 50), (40, 76)]
-    shaft = [(14, 50), (90, 50)]
-    up = draw([(49, 10), (10, 50), (33, 50), (33, 86), (67, 86),
-               (67, 50), (90, 50), (50, 10), (46, 14)])
-    arrow = draw(left, shaft)
-    tab = draw([(8, 12), (8, 45)], [(39, 12), (22, 29), (39, 46)],
-               [(22, 29), (92, 29)], [(8, 71), (78, 71)],
-               [(61, 54), (78, 71), (61, 88)], [(92, 55), (92, 88)])
-    enter = draw([(36, 37), (12, 61), (36, 85)], [(12, 61), (87, 61), (87, 15)])
-    bend = [(61 + 27*math.cos(i*math.pi/48), 55 + 27*math.sin(i*math.pi/48))
-            for i in range(-24, 25)]
-    esc = draw([(35, 6), (12, 28), (35, 50)], [(11, 28), *bend, (25, 82)])
-    page = draw([(13, 13), (87, 13)], [(50, 91), (50, 30)],
-                [(22, 57), (50, 29), (78, 57)])
-    home = draw([(14, 14), (14, 83)], [(15, 15), (84, 84)], [(12, 14), (84, 14)])
-    box = [(15, 21), (85, 21), (85, 79), (15, 79), (15, 17)]
+    def ring():
+        im = blank()
+        for y in range(side):
+            for x in range(side):
+                radius = math.hypot(x+.5-mid, y+.5-mid)
+                im.putpixel((x, y), mid-stroke <= radius < mid)
+        return im
+
+    def cross(center, radius, weight):
+        im = blank()
+        for y in range(side):
+            for x in range(side):
+                dx = abs(x+.5-snap(center))
+                dy = abs(y+.5-mid)
+                if dx+dy <= snap(2*radius) and abs(dx-dy) < snap(weight):
+                    im.putpixel((x, y), 1)
+        return im
+
+    esc = ring()
+    esc.paste(0, (0, 0, mid, mid))
+    poly(esc, [(0, 0), (21, 5), (15, 11), (27, 23),
+               (23, 27), (11, 15), (5, 21)])
+    shift = poly(blank(), [(24, 0), (48, 24), (34, 24), (34, 48),
+                           (14, 48), (14, 24), (0, 24)])
+    poly(shift, [(24, 8), (34, 18), (28, 18), (28, 42),
+                 (20, 42), (20, 18), (14, 18)], 0)
+    ctrl = poly(blank(), [(1, 33), (24, 10), (47, 33),
+                          (43, 37), (24, 18), (5, 37)])
+    gui = poly(blank(), [(24, 0), (41, 24), (24, 48), (7, 24)])
+    poly(gui, [(24, 10), (34, 24), (24, 38), (14, 24)], 0)
+    alt = poly(blank(), [(0, 34), (11, 34), (30, 9), (48, 9),
+                         (48, 15), (33, 15), (14, 40), (0, 40)])
+    bar(alt, 32, 48, 37)
+    menu = blank()
+    for y in (10, 24, 38):
+        bar(menu, 1, 47, y)
+
+    def left(y, end):
+        im = poly(blank(), [(0, y), (19, y-12), (19, y-5),
+                            (11, y), (19, y+5), (19, y+12)])
+        bar(im, 7, end, y)
+        return im
+
+    arrow = left(24, 48)
+    enter = left(33, 48)
+    stem(enter, 45, 12, 36)
+    kp_enter = left(36, 39)
+    stem(kp_enter, 36, 0, 39)
+    tab = poly(blank(), [(10, 12), (26, 1), (26, 8), (20, 12),
+                         (26, 16), (26, 23)])
+    stem(tab, 3, 1, 23)
+    bar(tab, 16, 48, 12)
+    tab.paste(tab.rotate(180).crop((0, mid, side, side)), (0, mid))
+
+    home = poly(blank(), [(2, 2), (28, 9), (23, 14), (16, 12),
+                          (47, 43), (43, 47), (12, 16), (14, 23), (9, 28)])
+    page = poly(blank(), [(24, 0), (39, 21), (31, 21),
+                          (24, 11), (17, 21), (9, 21)])
+    stem(page, 24, 8, 48)
+    for y in (27, 38):
+        bar(page, 10, 38, y)
+    delete = poly(blank(), [(0, 8), (32, 8), (48, 24), (32, 40), (0, 40)])
+    poly(delete, [(5, 13), (30, 13), (41, 24), (30, 35), (5, 35)], 0)
+    mark = cross(19, 6, 3)
+    delete.paste(1, mask=mark)
+
+    printer = poly(blank(), [(0, 18), (13, 18), (13, 10), (20, 3),
+                             (35, 3), (35, 18), (48, 18), (48, 45), (0, 45)])
+    poly(printer, [(6, 24), (13, 24), (13, 32), (35, 32), (35, 24),
+                   (42, 24), (42, 39), (6, 39)], 0)
+    poly(printer, [(19, 13), (23, 9), (29, 9), (29, 27), (19, 27)], 0)
+    scroll = blank()
+    scroll.paste(1, (0, 0, side, side))
+    scroll.paste(0, (stroke, stroke, side-stroke, side-stroke))
+    poly(scroll, [(21, 10), (27, 10), (27, 22), (38, 22),
+                  (24, 33), (10, 22), (21, 22)])
+    scroll.paste(1, (snap(9), snap(36), snap(39), snap(40)))
+    pause = ring()
+    poly(pause, [(3, 21), (17, 21), (24, 30), (31, 21), (45, 21),
+                 (45, 26), (34, 26), (24, 39), (14, 26), (3, 26)])
+
+    plus = blank()
+    bar(plus, 2, 46, 24)
+    minus = plus.copy()
+    stem(plus, 24, 2, 46)
+    divide = minus.copy()
+    for y in (10, 38):
+        divide.paste(1, (snap(20), snap(y-4), snap(28), snap(y+4)))
     return {
-        "ESC": esc, "TAB": tab, "CAPS": flip(up), "SHIFT": up,
-        "BSPC": arrow, "ENTER": enter,
-        "CTRL": draw([(10, 68), (50, 28), (90, 68)]),
-        "GUI": draw([(47, 10), (90, 50), (50, 90), (10, 50), (53, 10)]),
-        "ALT": draw([(9, 25), (34, 25), (64, 75), (92, 75)], [(54, 25), (92, 25)]),
-        "MENU": draw(*[[(12, y), (88, y)] for y in (24, 50, 76)]),
-        "LEFT": arrow, "RIGHT": arrow.rotate(180), "UP": arrow.rotate(-90),
-        "DOWN": arrow.rotate(90), "HOME": home, "END": flip(home),
-        "PGUP": page, "PGDN": flip(page),
-        "INS": draw([(12, 50), (88, 50)], [(50, 12), (50, 88)]),
-        "DEL": draw([(17, 17), (83, 83)], [(17, 83), (83, 17)]),
-        "PSCR": draw(box, [(30, 92), (70, 92)], [(50, 78), (50, 93)]),
-        "SCRL": draw([(16, 10), (84, 10)], [(16, 90), (84, 90)],
-                     [(50, 22), (50, 76)], [(28, 54), (50, 76), (72, 54)]),
-        "PAUS": draw([(35, 12), (35, 88)], [(65, 12), (65, 88)]),
-        "NUM": draw([(18, 43), (82, 43), (82, 88), (18, 88), (18, 39)],
-                    [(31, 43), (31, 23), (39, 12), (61, 12), (69, 23), (69, 43)],
-                    [(50, 56), (50, 74)]),
+        "ESC": esc, "TAB": tab, "CAPS": flip(shift), "SHIFT": shift,
+        "BSPC": arrow, "ENTER": enter, "CTRL": ctrl, "GUI": gui,
+        "ALT": alt, "MENU": menu, "LEFT": arrow, "RIGHT": arrow.rotate(180),
+        "UP": arrow.rotate(-90), "DOWN": arrow.rotate(90),
+        "HOME": home, "END": home.rotate(180), "PGUP": page, "PGDN": flip(page),
+        "INS": flip(ctrl), "DEL": delete, "PSCR": printer, "SCRL": scroll,
+        "PAUS": pause, "NUM": flip(shift), "KP_ENTER": kp_enter,
+        "DIVIDE": divide, "MULTIPLY": cross(24, 18, 4), "MINUS": minus, "PLUS": plus,
     }
 
 
@@ -62,22 +147,27 @@ def glyph(font, c):
     return mask.point(lambda p: 255 if p >= 128 else 0, "1")
 
 
-def function_key(font_path, number, size):
-    # Fit individual ink boxes, ignoring side bearings. Keep a common baseline.
-    gap = round(size * .04)
-    for px in range(round(size * .68), 1, -1):
-        font = ImageFont.truetype(font_path, px)
-        parts = [glyph(font, c) for c in f"F{number}"]
-        widths = [im.getbbox()[2] - im.getbbox()[0] for im in parts]
-        if sum(widths) + gap * (len(parts)-1) <= size - 4:
-            line = Image.new("1", (size, 400))
-            x = 0
-            for im, width in zip(parts, widths):
-                l, _, r, _ = im.getbbox()
-                line.paste(im.crop((l, 0, r, 400)), (x, 0))
-                x += width + gap
-            return line.crop(line.getbbox())
-    raise ValueError("Could not fit function key")
+def function_keys(path, size):
+    # One font size and baseline per panel, including the three-character keys.
+    px, gap = (35, 2) if size == 60 else (77, 4)
+    font = ImageFont.truetype(path, px)
+    parts = {}
+    for c in "F0123456789":
+        mask = glyph(font, c)
+        parts[c] = mask.crop(mask.getbbox())
+    height = parts["F"].height
+    for number in range(1, 13):
+        label = f"F{number}"
+        width = sum(parts[c].width for c in label) + gap * (len(label)-1)
+        line = Image.new("1", (width, height))
+        x = 0
+        for c in label:
+            part = parts[c]
+            if part.height != height:
+                raise ValueError(f"Inconsistent Furore cap height for {c}")
+            line.paste(part, (x, 0))
+            x += part.width + gap
+        yield line
 
 
 def generate(path, size, output):
@@ -102,13 +192,10 @@ def generate(path, size, output):
         if not chr(code).islower():
             mask = glyph(font, chr(code))
             add(code, mask.crop(mask.getbbox()), mask.getbbox()[1] + shift)
-    for n in range(1, 13):
-        add(f"PREVIEW_F1 + {n-1}", function_key(path, n, size))
-    art = icons()
-    side = round(size * .88)
+    for index, im in enumerate(function_keys(path, size)):
+        add(f"PREVIEW_F1 + {index}", im)
+    art = icons(size)
     for name, im in art.items():
-        im = im.resize((side, side), Image.Resampling.LANCZOS)
-        im = im.point(lambda p: 255 if p >= 128 else 0, "1")
         add("PREVIEW_" + name, im.crop(im.getbbox()))
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("w", encoding="ascii") as out:

@@ -21,8 +21,8 @@ static uint8_t printable_key(uint8_t key, uint8_t mods)
         case KC_LSFT:
         case KC_RSFT: return PREVIEW_SHIFT;
         case KC_BSPC: return PREVIEW_BSPC;
-        case KC_ENT:
-        case KC_KP_ENTER: return PREVIEW_ENTER;
+        case KC_ENT: return PREVIEW_ENTER;
+        case KC_KP_ENTER: return PREVIEW_KP_ENTER;
         case KC_LCTL:
         case KC_RCTL: return PREVIEW_CTRL;
         case KC_LGUI:
@@ -59,7 +59,12 @@ static uint8_t printable_key(uint8_t key, uint8_t mods)
         return (mods ? "_+{}|~:\"~<>?" : "-=[]\\#;'\x60,./")[key - KC_MINUS];
     }
     if (key == KC_NONUS_BACKSLASH) return mods ? '|' : '\\';
-    if (key >= KC_KP_SLASH && key <= KC_KP_PLUS) return "/*-+"[key - KC_KP_SLASH];
+    if (key >= KC_KP_SLASH && key <= KC_KP_PLUS) {
+        static const uint8_t operators[] = {
+            PREVIEW_DIVIDE, PREVIEW_MULTIPLY, PREVIEW_MINUS, PREVIEW_PLUS
+        };
+        return operators[key - KC_KP_SLASH];
+    }
     if (key == KC_KP_EQUAL) return '=';
     if (key == KC_KP_COMMA) return ',';
     if (key >= KC_KP_1 && key <= KC_KP_DOT && !mods) {
