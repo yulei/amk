@@ -79,7 +79,7 @@ static uint8_t printable_key(uint8_t key, uint8_t mods)
 }
 
 // Only retain the latest glyph. The display task owns the shared animation buffer.
-#define GLYPH_HOLD_MS 600u
+#define GLYPH_HOLD_MS 500u
 static uint8_t pending_glyph;
 static uint8_t visible_glyph;
 static uint32_t glyph_ticks;
