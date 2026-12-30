@@ -16,6 +16,11 @@ Keep separate output directories for stock and preview builds. Regenerate the
 header after cleaning build/ or changing the font or artwork. No font or
 generated bitmap is included here.
 
+Assign F17 in Vial to cycle through wallpaper with key previews (default),
+black background with key previews, and wallpaper alone. The firmware
+consumes both edges of F17 and saves the mode in QMK's user EEPROM word.
+F16 controls panel power independently. The default layout stays unchanged.
+
 The screen shows the latest supported key for 500 ms, then resumes playback.
 This can reveal sensitive input to anyone who can see the screen. Turn the
 screen off before typing secrets. No history is kept. The display uses US HID

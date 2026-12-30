@@ -143,6 +143,7 @@ static void show_key(uint16_t keycode, const keyrecord_t *record)
     if (renders[0].mode == MODE_NOFRENDO) return;
 #endif
     if (!screen_enable || screen_adjust || (usb_setting & USB_MSC_BIT)) return;
+    if (preview_mode == PREVIEW_OFF) return;
     keycode = preview_resolve(keycode, record);
     uint8_t mods = get_mods() | get_weak_mods();
 #ifndef NO_ACTION_ONESHOT
@@ -164,15 +165,17 @@ static void show_key(uint16_t keycode, const keyrecord_t *record)
 // Called by the board display task before decoding the next animation frame.
 static bool preview_render(render_t *render)
 {
-    if (!pending_glyph && !visible_glyph) return false;
+    bool black_idle = preview_mode == PREVIEW_BLACK && !screen_adjust;
+    if (!black_idle && !pending_glyph && !visible_glyph) return false;
     if (filling && !st7735_fill_ready(&st7735_driver)) return true;
     filling = false;
 
     if (timer_elapsed32(glyph_ticks) >= GLYPH_HOLD_MS) pending_glyph = 0;
     if (!pending_glyph) {
+        if (black_idle && visible_glyph == PREVIEW_BLANK) return true;
         visible_glyph = 0;
         render->ticks = timer_read32() - render->delay - 1;
-        if (render->anim) return false;
+        if (!black_idle && render->anim) return false;
         // Entry zero has no pixels. Clear the panel if no animation is loaded.
     } else if (pending_glyph == visible_glyph) {
         return true;
@@ -194,6 +197,7 @@ static bool preview_render(render_t *render)
     }
     PREVIEW_FILL(&st7735_driver, render->x, render->y, render->width, render->height,
                  render->buf, render->buf_size);
+    if (black_idle && !pending_glyph) visible_glyph = PREVIEW_BLANK;
     filling = true;
     return true;
 }

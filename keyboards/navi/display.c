@@ -228,8 +228,15 @@ static void set_screen_state(bool enable)
     }
 }
 
+#ifdef KEY_PREVIEW_ENABLE
+#include "preview_mode.h"
+#endif
+
 void matrix_init_kb(void)
 {
+#ifdef KEY_PREVIEW_ENABLE
+    preview_mode_init();
+#endif
     #ifdef FLASH_CS
     gpio_set_output_pushpull(FLASH_CS);
     gpio_write_pin(FLASH_CS, 1);
@@ -438,6 +445,15 @@ void screen_task_kb(void)
 
 bool process_record_kb(uint16_t keycode, keyrecord_t *record)
 {
+#ifdef KEY_PREVIEW_ENABLE
+    if (keycode == KC_F17) {
+        if (record->event.pressed) {
+            pending_glyph = 0;
+            preview_cycle();
+        }
+        return false;
+    }
+#endif
     if (!record->event.pressed) {
         return true;
     }
@@ -464,6 +480,9 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record)
             }
             return false;
         case KC_F16:
+#ifdef KEY_PREVIEW_ENABLE
+            visible_glyph = 0;
+#endif
             screen_enable = !screen_enable;
             set_screen_state(screen_enable);
             disp_debug("screen enabled: %d\n", screen_enable);
@@ -485,6 +504,9 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record)
             renders[0].y = increase_max(renders[0].y, ANIM_Y_MAX);
             return false;
         case KC_F21: {
+#ifdef KEY_PREVIEW_ENABLE
+            visible_glyph = 0;
+#endif
             render_t *render = NULL;
             render = &renders[0];
 #ifdef NOFRENDO_ENABLE
