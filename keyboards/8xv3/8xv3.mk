@@ -23,3 +23,8 @@ SRCS += $(KEYBOARD_DIR)/cm2.c
 
 SRCS += $(KEYBOARD_DIR)/display.c
 SRCS += $(MAIN_DIR)/drivers/st7735.c
+
+ifeq ($(KEY_PREVIEW),yes)
+APP_DEFS += -DKEY_PREVIEW_ENABLE
+INCS += build
+endif

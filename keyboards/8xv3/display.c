@@ -198,8 +198,15 @@ static void set_screen_state(bool enable)
     }
 }
 
+#ifdef KEY_PREVIEW_ENABLE
+#include "preview_mode.h"
+#endif
+
 void matrix_init_kb(void)
 {
+#ifdef KEY_PREVIEW_ENABLE
+    preview_mode_init();
+#endif
     gpio_set_output_pushpull(FLASH_CS);
     gpio_write_pin(FLASH_CS, 1);
 
@@ -240,8 +247,18 @@ void matrix_init_kb(void)
     }
 }
 
+#ifdef KEY_PREVIEW_ENABLE
+#    define PREVIEW_FILL st7735_fill_rect
+#    include "key_preview.h"
+#endif
+
 void render_task(render_t* render)
 {
+#ifdef KEY_PREVIEW_ENABLE
+    if (preview_render(render)) {
+        return;
+    }
+#endif
     if (!render->anim)
         return;
 
@@ -329,10 +346,22 @@ void screen_task_kb(void)
 
 bool process_record_kb(uint16_t keycode, keyrecord_t *record)
 {
+#ifdef KEY_PREVIEW_ENABLE
+    if (keycode == KC_F17) {
+        if (record->event.pressed) {
+            pending_glyph = 0;
+            preview_cycle();
+        }
+        return false;
+    }
+#endif
     if (!record->event.pressed) {
         return true;
     }
 
+#ifdef KEY_PREVIEW_ENABLE
+    show_key(keycode, record);
+#endif
     switch(keycode) {
 #ifdef TYPING_SPEED
         case KC_F14:
@@ -352,6 +381,9 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record)
             }
             return false;
         case KC_F16:
+#ifdef KEY_PREVIEW_ENABLE
+            visible_glyph = 0;
+#endif
             screen_enable = !screen_enable;
             set_screen_state(screen_enable);
             disp_debug("screen enabled: %d\n", screen_enable);
