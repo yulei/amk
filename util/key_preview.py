@@ -75,8 +75,19 @@ def icons(size):
     esc = ring()
     esc.paste(0, (0, 0, mid, mid))
     arrow_shape(esc, (0, 0), (1, 1), 35, head=17)
-    # Modifier arrows have a wider shaft to distinguish them from cursor keys.
-    shift = arrow_shape(blank(), (24, 1), (0, 1), 46, head=25, width=12)
+    # Hollow modifier arrows. Inset the diagonal edges along their normal
+    # so the tip and shaft have the same optical weight on each pixel grid.
+    shift = blank()
+    border, shaft = (4, 10) if size == 60 else (9, 22)
+    inset = round(border * math.sqrt(2))
+    for y in range(mid):
+        shift.paste(1, (mid-y-1, y, mid+y+1, y+1))
+        if inset <= y < mid-border:
+            reach = y+1-inset
+            shift.paste(0, (mid-reach, y, mid+reach, y+1))
+    shift.paste(1, (mid-shaft, mid, mid+shaft, side))
+    shift.paste(0, (mid-shaft+border, mid-border, mid+shaft-border, side-border))
+
     ctrl = poly(blank(), [(1, 33), (24, 10), (47, 33),
                           (43, 37), (24, 18), (5, 37)])
     gui = poly(blank(), [(24, 0), (41, 24), (24, 48), (7, 24)])
@@ -99,8 +110,10 @@ def icons(size):
 
     home = arrow_shape(blank(), (4, 4), (1, 1), 53)
     page = arrow_shape(blank(), (24, 0), (0, 1), 48, head=18)
+    # Match the actual rasterized head span, including pixel rounding.
+    left, _, right, _ = page.getbbox()
     for y in (26, 38):
-        bar(page, 10, 38, y)
+        page.paste(1, (left, snap(y)-half, right, snap(y)+half))
     delete = poly(blank(), [(0, 8), (32, 8), (48, 24), (32, 40), (0, 40)])
     poly(delete, [(5, 13), (30, 13), (41, 24), (30, 35), (5, 35)], 0)
     mark = cross(19, 6, 3)
