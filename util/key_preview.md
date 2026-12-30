@@ -26,11 +26,12 @@ F1 through F12 use one fixed cap height per panel and variable widths.
 Both sides of each modifier share a symbol. Menu and Application share three
 bars. Keypad Enter uses a tall return arrow. With Num Lock off, keypad 0 through 9
 show Insert, End, Down, Page Down, Left, 5, Right, Home, Up and Page Up,
-respectively. Keypad decimal shows Delete. Num Lock shares the hollow down arrow with Caps Lock.
+respectively. Keypad decimal shows Delete. Num Lock shares the solid down arrow with Caps Lock.
 
 The icons are rasterized directly on each panel's pixel grid. Print Screen,
 Scroll Lock and Pause use a printer, boxed down arrow and circled waveform.
 Insert uses a downward chevron and Delete a right-facing tag with a cross.
 Home and End point upper-left and lower-right. Page keys use two crossbars.
 Keypad arithmetic uses division and multiplication signs instead of slash
-and asterisk. Edit icons(size) to adjust the artwork.
+and asterisk. The four operators share a compact footprint. Arrows share a
+solid triangular head. Edit icons(size) to adjust the artwork.

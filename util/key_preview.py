@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 def icons(size):
     # Work in pixel-edge coordinates. Snap vertices before filling spans at
     # pixel centres. Neither panel uses a resampled bitmap from the other.
-    side, stroke = (48, 6) if size == 60 else (104, 12)
+    side, stroke = (44, 6) if size == 60 else (96, 12)
     mid = side // 2
     half = stroke // 2
 
@@ -59,14 +59,24 @@ def icons(size):
                     im.putpixel((x, y), 1)
         return im
 
+    # A filled triangular head, with a flat base perpendicular to the shaft.
+    # The coordinates run from the tip towards the tail in local units.
+    def arrow_shape(im, tip, direction, length, head=20, width=8):
+        dx, dy = direction
+        norm = math.hypot(dx, dy)
+        dx, dy = dx/norm, dy/norm
+        wing = round(head * .65)
+        w = width / 2
+        outline = [(0, 0), (head, -wing), (head, -w), (length, -w),
+                   (length, w), (head, w), (head, wing)]
+        return poly(im, [(tip[0]+x*dx-y*dy, tip[1]+x*dy+y*dx)
+                         for x, y in outline])
+
     esc = ring()
     esc.paste(0, (0, 0, mid, mid))
-    poly(esc, [(0, 0), (21, 5), (15, 11), (27, 23),
-               (23, 27), (11, 15), (5, 21)])
-    shift = poly(blank(), [(24, 0), (48, 24), (34, 24), (34, 48),
-                           (14, 48), (14, 24), (0, 24)])
-    poly(shift, [(24, 8), (34, 18), (28, 18), (28, 42),
-                 (20, 42), (20, 18), (14, 18)], 0)
+    arrow_shape(esc, (0, 0), (1, 1), 35, head=17)
+    # Modifier arrows have a wider shaft to distinguish them from cursor keys.
+    shift = arrow_shape(blank(), (24, 1), (0, 1), 46, head=25, width=12)
     ctrl = poly(blank(), [(1, 33), (24, 10), (47, 33),
                           (43, 37), (24, 18), (5, 37)])
     gui = poly(blank(), [(24, 0), (41, 24), (24, 48), (7, 24)])
@@ -78,29 +88,18 @@ def icons(size):
     for y in (10, 24, 38):
         bar(menu, 1, 47, y)
 
-    def left(y, end):
-        im = poly(blank(), [(0, y), (19, y-12), (19, y-5),
-                            (11, y), (19, y+5), (19, y+12)])
-        bar(im, 7, end, y)
-        return im
-
-    arrow = left(24, 48)
-    enter = left(33, 48)
-    stem(enter, 45, 12, 36)
-    kp_enter = left(36, 39)
-    stem(kp_enter, 36, 0, 39)
-    tab = poly(blank(), [(10, 12), (26, 1), (26, 8), (20, 12),
-                         (26, 16), (26, 23)])
+    arrow = arrow_shape(blank(), (0, 24), (1, 0), 48)
+    enter = arrow_shape(blank(), (0, 33), (1, 0), 48)
+    enter.paste(1, (snap(40), snap(10), side, snap(37)))
+    kp_enter = arrow_shape(blank(), (0, 35), (1, 0), 36)
+    kp_enter.paste(1, (snap(28), 0, snap(36), snap(39)))
+    tab = arrow_shape(blank(), (10, 12), (1, 0), 38, head=16, width=6)
     stem(tab, 3, 1, 23)
-    bar(tab, 16, 48, 12)
     tab.paste(tab.rotate(180).crop((0, mid, side, side)), (0, mid))
 
-    home = poly(blank(), [(2, 2), (28, 9), (23, 14), (16, 12),
-                          (47, 43), (43, 47), (12, 16), (14, 23), (9, 28)])
-    page = poly(blank(), [(24, 0), (39, 21), (31, 21),
-                          (24, 11), (17, 21), (9, 21)])
-    stem(page, 24, 8, 48)
-    for y in (27, 38):
+    home = arrow_shape(blank(), (4, 4), (1, 1), 53)
+    page = arrow_shape(blank(), (24, 0), (0, 1), 48, head=18)
+    for y in (26, 38):
         bar(page, 10, 38, y)
     delete = poly(blank(), [(0, 8), (32, 8), (48, 24), (32, 40), (0, 40)])
     poly(delete, [(5, 13), (30, 13), (41, 24), (30, 35), (5, 35)], 0)
@@ -115,20 +114,21 @@ def icons(size):
     scroll = blank()
     scroll.paste(1, (0, 0, side, side))
     scroll.paste(0, (stroke, stroke, side-stroke, side-stroke))
-    poly(scroll, [(21, 10), (27, 10), (27, 22), (38, 22),
-                  (24, 33), (10, 22), (21, 22)])
-    scroll.paste(1, (snap(9), snap(36), snap(39), snap(40)))
+    arrow_shape(scroll, (24, 30), (0, -1), 20, head=14, width=6)
+    scroll.paste(1, (snap(9), snap(34), snap(39), snap(38)))
     pause = ring()
     poly(pause, [(3, 21), (17, 21), (24, 30), (31, 21), (45, 21),
                  (45, 26), (34, 26), (24, 39), (14, 26), (3, 26)])
 
-    plus = blank()
-    bar(plus, 2, 46, 24)
-    minus = plus.copy()
-    stem(plus, 24, 2, 46)
+    # Isolated math symbols need more stroke weight and less overall span.
+    reach, weight = (15, 4) if size == 60 else (33, 9)
+    minus = blank()
+    minus.paste(1, (mid-reach, mid-weight, mid+reach, mid+weight))
+    plus = minus.copy()
+    plus.paste(1, (mid-weight, mid-reach, mid+weight, mid+reach))
     divide = minus.copy()
-    for y in (10, 38):
-        divide.paste(1, (snap(20), snap(y-4), snap(28), snap(y+4)))
+    for y in (mid-reach, mid+reach-2*weight):
+        divide.paste(1, (mid-weight, y, mid+weight, y+2*weight))
     return {
         "ESC": esc, "TAB": tab, "CAPS": flip(shift), "SHIFT": shift,
         "BSPC": arrow, "ENTER": enter, "CTRL": ctrl, "GUI": gui,
@@ -137,7 +137,7 @@ def icons(size):
         "HOME": home, "END": home.rotate(180), "PGUP": page, "PGDN": flip(page),
         "INS": flip(ctrl), "DEL": delete, "PSCR": printer, "SCRL": scroll,
         "PAUS": pause, "NUM": flip(shift), "KP_ENTER": kp_enter,
-        "DIVIDE": divide, "MULTIPLY": cross(24, 18, 4), "MINUS": minus, "PLUS": plus,
+        "DIVIDE": divide, "MULTIPLY": cross(24, 13, 6), "MINUS": minus, "PLUS": plus,
     }
 
 
