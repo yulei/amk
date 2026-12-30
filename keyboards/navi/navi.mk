@@ -1,5 +1,13 @@
 
 MCU = STM32F412
+
+# The original PCB uses three LEDs and the opposite LCD orientation.
+NAVI_REV ?= 2
+ifeq ($(NAVI_REV),1)
+APP_DEFS += -DNAVI_V1
+else ifneq ($(NAVI_REV),2)
+$(error NAVI_REV must be 1 or 2)
+endif
 TINYUSB_ENABLE = yes
 TINYUSB_USE_HAL = yes
 EECONFIG_FLASH = yes

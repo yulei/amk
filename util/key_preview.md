@@ -12,6 +12,12 @@ python util/key_preview.py /path/to/Furore.otf 60 build/preview_60.h
 make 8xv3 KEY_PREVIEW=yes OUTPUT_DIR=build/8xv3-on
 ```
 
+Navi defaults to the nine-LED V2 PCB. For the original three-LED board,
+use `make navi NAVI_REV=1 KEY_PREVIEW=yes OUTPUT_DIR=build/navi-v1-on`.
+This selects the original LCD orientation and LED outputs 36 through 28.
+The revision option also works without previews. Use a separate output
+directory for each hardware revision.
+
 Keep separate output directories for stock and preview builds. Regenerate the
 header after cleaning build/ or changing the font or artwork. No font or
 generated bitmap is included here.

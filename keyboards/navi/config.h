@@ -43,7 +43,9 @@
 #define I2C1_SCL_PIN        B8
 #define I2C1_SDA_PIN        B9
 
-#define NAVI_V2
+#ifndef NAVI_V1
+#    define NAVI_V2
+#endif
 #ifdef NAVI_V2
 #define RGB_LED_NUM         9
 #define SCREEN_ROTATION     0
