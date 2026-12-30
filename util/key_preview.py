@@ -6,38 +6,54 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 def icons(size):
-    # Work in pixel-edge coordinates. Snap vertices before filling spans at
-    # pixel centres. Neither panel uses a resampled bitmap from the other.
-    # Open strokes, multi-stroke details and enclosed outlines, in pixels.
-    side, primary, stroke, border = (44, 8, 6, 4) if size == 60 else (96, 16, 12, 9)
-    mid = side // 2
-    half = stroke // 2
+    # One stroke for every icon, including borders, stems and diagonals.
+    # Odd-sized grids put the symmetry axes through pixel centres.
+    stroke = round(size / 12)
+    half = stroke / 2
+    mid = round(size * .375)
+    side = 2 * mid + 1
 
     def blank():
         return Image.new("1", (side, side))
 
-    def snap(v):
-        return round(v * side / 48)
+    def point(x, y):
+        return round(x * mid / 24), round(y * mid / 24)
 
-    def poly(im, points, ink=1):
-        points = [(snap(x), snap(y)) for x, y in points]
-        edges = list(zip(points, points[1:] + points[:1]))
-        for row in range(side):
-            y = row + .5
+    def polygon(im, vertices, ink=1):
+        edges = list(zip(vertices, vertices[1:] + vertices[:1]))
+        for y in range(side):
             cuts = sorted(x1 + (y-y1)*(x2-x1)/(y2-y1)
                           for (x1, y1), (x2, y2) in edges
                           if min(y1, y2) <= y < max(y1, y2))
             for a, b in zip(cuts[::2], cuts[1::2]):
-                # Use a consistent tie break on 45-degree edges. Rounding
-                # halves to even would alternate between one and two steps.
-                im.paste(ink, (int(a+.5), row, int(b+.5), row+1))
+                # Resolve floating-point ties identically on mirrored edges.
+                start, end = math.ceil(round(a, 8)), math.floor(round(b, 8))
+                im.paste(ink, (start, y, end+1, y+1))
+
+    def path(im, *points, closed=False):
+        # Offset each edge along its unit normal. Intersect adjacent
+        # offsets for mitered corners without changing the stroke width.
+        points = [point(*p) for p in points]
+        edges = zip(points, points[1:] + (points[:1] if closed else []))
+        normals = []
+        for (x, y), (u, v) in edges:
+            length = math.hypot(u-x, v-y)
+            normals.append(((y-v)/length, (u-x)/length))
+        if not closed:
+            normals = [normals[0], *normals, normals[-1]]
+        left, right = [], []
+        for i, (x, y) in enumerate(points):
+            a, b = normals[i-1 if closed else i]
+            c, d = normals[i if closed else i+1]
+            scale = half / (1 + a*c + b*d)
+            dx, dy = (a+c)*scale, (b+d)*scale
+            left.append((x+dx, y+dy))
+            right.append((x-dx, y-dy))
+        if closed:
+            left.append(left[0])
+            right.append(right[0])
+        polygon(im, left + right[::-1])
         return im
-
-    def bar(im, x1, x2, y):
-        im.paste(1, (snap(x1), snap(y)-half, snap(x2), snap(y)+half))
-
-    def stem(im, x, y1, y2):
-        im.paste(1, (snap(x)-half, snap(y1), snap(x)+half, snap(y2)))
 
     def flip(im):
         return im.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
@@ -46,152 +62,89 @@ def icons(size):
         im = blank()
         for y in range(side):
             for x in range(side):
-                radius = math.hypot(x+.5-mid, y+.5-mid)
-                im.putpixel((x, y), mid-border <= radius < mid)
+                r = math.hypot(x-mid, y-mid)
+                im.putpixel((x, y), mid+.5-stroke <= r < mid+.5)
         return im
 
-    def cross(center, radius, weight):
-        im = blank()
-        for y in range(side):
-            for x in range(side):
-                dx = abs(x+.5-snap(center))
-                dy = abs(y+.5-mid)
-                if dx+dy <= snap(2*radius) and abs(dx-dy) < snap(weight):
-                    im.putpixel((x, y), 1)
+    def cross(im, x, radius):
+        for sign in (-1, 1):
+            path(im, (x-radius, 24-sign*radius), (x+radius, 24+sign*radius))
         return im
 
-    # A filled triangular head, with a flat base perpendicular to the shaft.
-    # The coordinates run from the tip towards the tail in local units.
-    def arrow_shape(im, tip, direction, length, head=20, width=8):
-        dx, dy = direction
-        norm = math.hypot(dx, dy)
-        dx, dy = dx/norm, dy/norm
-        wing = round(head * .65)
-        w = width / 2
-        outline = [(0, 0), (head, -wing), (head, -w), (length, -w),
-                   (length, w), (head, w), (head, wing)]
-        return poly(im, [(tip[0]+x*dx-y*dy, tip[1]+x*dy+y*dx)
-                         for x, y in outline])
+    def head(im, tip, tail, length=20):
+        x, y = point(*tip)
+        u, v = point(*tail)
+        # Include both corners when the base falls on pixel centres.
+        scale = (length * mid / 24 + 1e-6) / math.hypot(u-x, v-y)
+        dx, dy = (u-x)*scale, (v-y)*scale
+        polygon(im, [(x, y), (x+dx-.65*dy, y+dy+.65*dx),
+                     (x+dx+.65*dy, y+dy-.65*dx)])
+
+    def arrow(im, tip, tail, length=20):
+        # Start the shaft inside the triangle so the tip stays sharp.
+        t = length * .6 / math.dist(tip, tail)
+        start = tuple(a+(b-a)*t for a, b in zip(tip, tail))
+        path(im, start, tail)
+        head(im, tip, tail, length)
+        return im
 
     esc = ring()
     esc.paste(0, (0, 0, mid, mid))
-    arrow_shape(esc, (0, 0), (1, 1), 35, head=17, width=6)
-    # Match the cursor head's 2:3 half-width to height ratio. Offset the
-    # parallel diagonals along their normal, then mirror each scanline.
-    shift = blank()
-    radius, shaft = (20, 9) if size == 60 else (44, 20)
-    shoulder = 3 * radius // 2
-    inset = round(border * math.hypot(3, 2) / 3)
-    for y in range(shoulder):
-        edge = (y+1) * 2 / 3
-        outer = round(edge)
-        shift.paste(1, (mid-outer, y, mid+outer, y+1))
-        inner = outer - inset
-        if inner > 0 and y < shoulder-border:
-            shift.paste(0, (mid-inner, y, mid+inner, y+1))
-    shift.paste(1, (mid-shaft, shoulder, mid+shaft, side))
-    shift.paste(0, (mid-shaft+border, shoulder-border, mid+shaft-border, side-border))
-
-    # Simple open strokes match cursor shafts. Dense marks and nested
-    # outlines use lighter strokes to keep their counters open.
-    diagonal = round(primary * math.sqrt(2))
-
-    # Mirror the chevron about the gap between the centre pixels. At 45
-    # degrees a vertical scan spans sqrt(2) times the perpendicular width.
-    ctrl = blank()
-    for x in range(mid):
-        top = mid - 1 - x
-        bottom = min(top + diagonal, mid + x + 1)
-        for col in (x, side-1-x):
-            ctrl.paste(1, (col, top, col+1, bottom))
-
-    gui = blank()
-    radius = snap(17)
-    inset = round(stroke * math.hypot(radius, mid) / mid)
-    for y in range(mid):
-        reach = round((y+1) * radius / mid)
-        for row in (y, side-1-y):
-            gui.paste(1, (mid-reach, row, mid+reach, row+1))
-            if reach > inset:
-                gui.paste(0, (mid-reach+inset, row, mid+reach-inset, row+1))
-
-    # Offset the ramp edges perpendicular to the slope, then join the flats.
-    alt = blank()
-    rise, run = snap(24), snap(18)
-    low, high = mid+rise//2, mid-rise//2
-    start = mid-run//2
-    r = primary//2
-    ramp_half = round(r * math.hypot(rise, run) / rise)
-    for y in range(high-r, low+r):
-        offset = round((low-y-.5)*run/rise)
-        left = 0 if y >= low-r else start + offset - ramp_half
-        right = side if y < high+r else start + offset + ramp_half
-        alt.paste(1, (left, y, right, y+1))
-    alt.paste(1, (snap(33), low-r, side, low+r))
+    arrow(esc, (0, 0), (26, 26), 17)
+    shift = path(blank(), (24, 5), (41, 30), (34, 30), (34, 45),
+                 (14, 45), (14, 30), (7, 30), closed=True)
+    ctrl = path(blank(), (3, 36), (24, 15), (45, 36))
+    gui = path(blank(), (24, 5), (38, 24), (24, 43), (10, 24), closed=True)
+    alt = path(blank(), (0, 36), (15, 36), (33, 12), (48, 12))
+    path(alt, (33, 36), (48, 36))
     menu = blank()
     for y in (10, 24, 38):
-        bar(menu, 4, 44, y)
+        path(menu, (4, y), (44, y))
 
-    arrow = arrow_shape(blank(), (0, 24), (1, 0), 48)
-    # Draw both legs with the same integer width, even when the bend
-    # falls between grid points on the small panel.
-    def return_key(y, end, top):
-        im = arrow_shape(blank(), (0, y), (1, 0), end)
-        bottom = snap(y)+primary//2
-        im.paste(1, (snap(20), bottom-primary, snap(end), bottom))
-        im.paste(1, (snap(end)-primary, snap(top), snap(end), bottom))
-        return im
-
-    enter = return_key(33, 48, 10)
-    kp_enter = return_key(35, 36, 0)
-    tab = arrow_shape(blank(), (10, 12), (1, 0), 38, head=16, width=6)
-    stem(tab, 3, 1, 23)
-    tab.paste(tab.rotate(180).crop((0, mid, side, side)), (0, mid))
-
-    home = arrow_shape(blank(), (4, 4), (1, 1), 53)
-    page = arrow_shape(blank(), (24, 0), (0, 1), 48, head=18)
-    # Match the actual rasterized head span, including pixel rounding.
+    arrow_left = arrow(blank(), (0, 24), (48, 24))
+    enter = path(blank(), (12, 33), (45, 33), (45, 10))
+    head(enter, (0, 33), (45, 33))
+    kp_enter = path(blank(), (12, 35), (33, 35), (33, 0))
+    head(kp_enter, (0, 35), (33, 35))
+    tab = arrow(blank(), (10, 12), (48, 12), 16)
+    path(tab, (3, 1), (3, 23))
+    lower = tab.rotate(180)
+    tab.paste(lower, mask=lower)
+    home = arrow(blank(), (4, 4), (44, 44))
+    page = arrow(blank(), (24, 0), (24, 48), 18)
     left, _, right, _ = page.getbbox()
     for y in (26, 38):
-        page.paste(1, (left, snap(y)-half, right, snap(y)+half))
-    delete = poly(blank(), [(0, 8), (32, 8), (48, 24), (32, 40), (0, 40)])
-    poly(delete, [(5, 13), (30, 13), (41, 24), (30, 35), (5, 35)], 0)
-    mark = cross(19, 6, 3)
-    delete.paste(1, mask=mark)
+        top = point(0, y)[1] - stroke//2
+        page.paste(1, (left, top, right, top+stroke))
+    delete = path(blank(), (3, 8), (29, 8), (45, 24),
+                  (29, 40), (3, 40), closed=True)
+    cross(delete, 19, 6)
 
-    printer = blank()
-    y, foot = snap(18), snap(45)
-    printer.paste(1, (0, y, side, foot))
-    printer.paste(0, (border, y+border, side-border, foot-border))
-    poly(printer, [(13, 32), (13, 10), (20, 3), (35, 3), (35, 32)])
-    poly(printer, [(18, 27), (18, 12), (22, 8), (30, 8), (30, 27)], 0)
-    scroll = blank()
-    scroll.paste(1, (0, 0, side, side))
-    scroll.paste(0, (border, border, side-border, side-border))
-    arrow_shape(scroll, (24, 30), (0, -1), 20, head=14, width=6)
-    scroll.paste(1, (snap(10), snap(35), snap(38), snap(35)+border))
+    printer = path(blank(), (14, 20), (3, 20), (3, 43), (45, 43),
+                   (45, 20), (34, 20))
+    path(printer, (14, 30), (14, 12), (21, 5), (34, 5), (34, 30), closed=True)
+    scroll = path(blank(), (3, 3), (45, 3), (45, 45), (3, 45), closed=True)
+    arrow(scroll, (24, 30), (24, 10), 14)
+    path(scroll, (10, 36), (38, 36))
     pause = ring()
-    poly(pause, [(3, 21), (17, 21), (24, 30), (31, 21), (45, 21),
-                 (45, 26), (34, 26), (24, 39), (14, 26), (3, 26)])
+    path(pause, (3, 23), (16, 23), (24, 34), (32, 23), (45, 23))
 
-    # Isolated math symbols need more stroke weight and less overall span.
-    reach, weight = (15, 4) if size == 60 else (33, 9)
-    minus = blank()
-    minus.paste(1, (mid-reach, mid-weight, mid+reach, mid+weight))
-    plus = minus.copy()
-    plus.paste(1, (mid-weight, mid-reach, mid+weight, mid+reach))
+    minus = path(blank(), (8, 24), (40, 24))
+    plus = path(minus.copy(), (24, 8), (24, 40))
     divide = minus.copy()
-    for y in (mid-reach, mid+reach-2*weight):
-        divide.paste(1, (mid-weight, y, mid+weight, y+2*weight))
+    for y in (11, 37):
+        top = point(0, y)[1] - stroke//2
+        x = mid - stroke//2
+        divide.paste(1, (x, top, x+stroke, top+stroke))
     return {
         "ESC": esc, "TAB": tab, "CAPS": flip(shift), "SHIFT": shift,
-        "BSPC": arrow, "ENTER": enter, "CTRL": ctrl, "GUI": gui,
-        "ALT": alt, "MENU": menu, "LEFT": arrow, "RIGHT": arrow.rotate(180),
-        "UP": arrow.rotate(-90), "DOWN": arrow.rotate(90),
+        "BSPC": arrow_left, "ENTER": enter, "CTRL": ctrl, "GUI": gui,
+        "ALT": alt, "MENU": menu, "LEFT": arrow_left, "RIGHT": arrow_left.rotate(180),
+        "UP": arrow_left.rotate(-90), "DOWN": arrow_left.rotate(90),
         "HOME": home, "END": home.rotate(180), "PGUP": page, "PGDN": flip(page),
         "INS": flip(ctrl), "DEL": delete, "PSCR": printer, "SCRL": scroll,
         "PAUS": pause, "NUM": flip(shift), "KP_ENTER": kp_enter,
-        "DIVIDE": divide, "MULTIPLY": cross(24, 13, 6), "MINUS": minus, "PLUS": plus,
+        "DIVIDE": divide, "MULTIPLY": cross(blank(), 24, 13), "MINUS": minus, "PLUS": plus,
     }
 
 
